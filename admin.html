@@ -51,7 +51,244 @@
   .login-note { color: #777; font-size: 12px; margin-top: 12px; }
 
   /* Консоль управления */
-  #adminConsole { position: fixed; bottom: 0; left: 0; right: 0; height: 200px; background: #000; color: #0f0; font-family: monospace; display: none; flex-direction: column; z-index: 9999; border-top: 2px solid #f5c542; }
+  #adminConsole { positi<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RadexSMP — сервер Minecraft</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; background: #000000; color: #ffffff; }
+  .layout { display: flex; min-height: 100vh; }
+  .main { flex: 1; padding: 32px 40px; background: #000000; }
+  h1 { color: #ffffff; font-size: 34px; margin-bottom: 8px; }
+  .events-title { font-size: 22px; color: #ffffff; margin: 24px 0 14px; }
+  .event-form { background: #000000; border: 1px solid #222222; border-radius: 12px; padding: 18px; margin-bottom: 20px; }
+  .event-form label { display: block; font-size: 13px; color: #ffffff; margin: 10px 0 4px; }
+  .event-form input, .event-form select { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #222222; background: #000000; color: #ffffff; font-size: 15px; }
+  .event-form .row { display: flex; gap: 14px; }
+  .event-form .row > div { flex: 1; }
+  .btn { background: #f5c542; color: #000000; border: none; border-radius: 8px; padding: 11px 18px; font-size: 15px; font-weight: 700; cursor: pointer; margin-top: 14px; }
+  .btn:hover { background: #e4b540; }
+  .btn-del { background: #e94560; color: #fff; border: none; border-radius: 6px; padding: 7px 12px; font-size: 13px; cursor: pointer; }
+  .event-list { list-style: none; }
+  .event-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: #000000; border: 1px solid #222222; border-radius: 10px; padding: 14px 16px; margin-bottom: 10px; }
+  .event-info { display: flex; gap: 14px; align-items: center; }
+  .event-name { font-weight: 600; color: #ffffff; }
+  .event-time { color: #ffffff; font-size: 14px; }
+  .empty { color: #ffffff; font-size: 15px; margin-top: 8px; }
+  .sidebar { width: 260px; background: #000000; padding: 24px 16px; border: 2px solid #111111; }
+  .admin-list { list-style: none; }
+  .admin-list li { display: flex; align-items: center; gap: 12px; padding: 12px 8px; border-bottom: 1px solid #000000; }
+  .admin-list li:last-child { border-bottom: none; }
+  .avatar { width: 38px; height: 38px; border-radius: 50%; background: #ffffff; color: #000000; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px; flex-shrink: 0; }
+  .admin-name { font-weight: 600; color: #ffffff; }
+  .admin-badge { font-size: 11px; background: #e94560; color: #fff; padding: 3px 8px; border-radius: 10px; }
+  .status { width: 10px; height: 10px; border-radius: 50%; background: #4caf7d; margin-left: auto; }
+  @media (max-width: 820px) {
+    .layout { flex-direction: column; }
+    .sidebar { width: 100%; border-left: none; border: 2px solid #111111; }
+    .event-form .row { flex-direction: column; }
+  }
+  .server-link { font-size: 16px; color: #ffffff; margin-top: 14px; }
+  .server-link a { color: #f5c542; text-decoration: underline; }
+  .server-link a:hover { color: #e4b430; }
+  #loginOverlay { position: fixed; inset: 0; background: rgba(0,0,0,.85); display: none; align-items: center; justify-content: center; z-index: 1000; }
+  #loginOverlay.open { display: flex; }
+  .login-box { background: #0d0d0d; border: 2px solid #222; border-radius: 14px; padding: 28px 34px; width: 340px; color: #fff; }
+  .login-box h2 { color: #fff; font-size: 22px; margin-bottom: 6px; }
+  .login-box p { color: #999; font-size: 13px; margin-bottom: 18px; }
+  .login-box input { width: 100%; padding: 11px 12px; border-radius: 8px; border: 1px solid #333; background: #111; color: #fff; font-size: 15px; margin-bottom: 12px; }
+  .login-box .btn { width: 100%; }
+  .login-note { color: #777; font-size: 12px; margin-top: 12px; }
+</style>
+</head>
+<body>
+<script>
+  // Проверка пароля сайта
+  const SITE_PASSWORD = 'radexadmin2026';
+  const storedPass = localStorage.getItem('radex_site_pass');
+  if (storedPass !== SITE_PASSWORD) {
+    document.body.innerHTML = `
+      <div style="font-family: Arial, sans-serif; text-align: center; padding: 80px; background: #000; color: #fff;">
+        <h2>🔒 Защищённый доступ</h2>
+        <p>Введите пароль для входа в админ-панель RadexSMP.</p>
+        <input type="password" id="sitePass" placeholder="Пароль" style="padding: 12px; border-radius: 8px; border: 1px solid #333; width: 280px; margin-bottom: 15px;">
+        <br>
+        <button id="passBtn" style="background: #f5c542; color: #000; border: none; padding: 12px 24px; border-radius: 8px; font-size: 16px; cursor: pointer;">Войти</button>
+        <p id="passMsg" style="color: #f44; margin-top: 15px;"></p>
+      </div>
+    `;
+    document.getElementById('passBtn').onclick = function() {
+      const pass = document.getElementById('sitePass').value;
+      if (pass === SITE_PASSWORD) {
+        localStorage.setItem('radex_site_pass', SITE_PASSWORD);
+        location.reload();
+      } else {
+        document.getElementById('passMsg').textContent = 'Неверный пароль';
+      }
+    };
+  }
+</script>
+
+<div class="layout">
+  <main class="main">
+    <h1>RadexSMP</h1>
+    <p class="server-link">Адрес сервера: <a href="http://play.radexsmp.ru" target="_blank" rel="noopener">http://play.radexsmp.ru</a></p>
+    <p class="events-title">Ивенты</p>
+
+    <button class="btn" id="loginBtn" style="margin:18px 0 6px; padding:9px 16px; font-size:14px;">Войти как админ</button>
+    <div id="loginOverlay">
+      <div class="login-box">
+        <h2>Вход для админов</h2>
+        <p>Только для rillirt, arbyzikpro123, dreikorr, shvepz_</p>
+        <input id="loginName" placeholder="Ник админа">
+        <button class="btn" id="loginSubmitBtn">Войти</button>
+        <div class="login-note" id="loginMsg"></div>
+      </div>
+    </div>
+
+    <div class="event-form" id="adminForm">
+      <div id="formLock">
+        <p style="color:#999;font-size:14px;">Добавлять и удалять ивенты могут только админы.<br>
+           <button class="btn" id="loginBtn2" style="margin-top:10px;padding:9px 16px;font-size:14px;">Войти как админ</button>
+        </p>
+      </div>
+      <div id="formReal" style="display:none;">
+        <div class="row">
+          <div><label>Название ивента</label><input id="eventName" type="text" placeholder="Например: Зимняя битва"></div>
+          <div><label>День недели</label><select id="eventDay">
+            <option>Понедельник</option><option>Вторник</option><option>Среда</option>
+            <option>Четверг</option><option>Пятница</option><option selected>Суббота</option>
+            <option>Воскресенье</option>
+          </select></div>
+        </div>
+        <div class="row">
+          <div><label>Время (например 18:00)</label><input id="eventTime" type="text" placeholder="18:00"></div>
+          <div><label>Добавил</label><select id="eventAuthor">
+            <option>rillirt</option><option>arbyzikpro123</option><option>dreikorr</option><option>shvepz_</option>
+          </select></div>
+        </div>
+        <button class="btn" id="addEventBtn">Добавить ивент</button>
+      </div>
+    </div>
+
+    <ul class="event-list" id="eventList">
+      <li class="empty">Пока нет ивентов — добавьте первый.</li>
+    </ul>
+  </main>
+
+  <aside class="sidebar">
+    <h2 style="color: #ffffff; font-size:20px; margin-bottom:18px;">Панель админов</h2>
+    <ul class="admin-list">
+      <li><div class="avatar">R</div><div class="admin-name">rillirt</div><span class="admin-badge">owner</span><div class="status" title="онлайн"></div></li>
+      <li><div class="avatar">A</div><div class="admin-name">arbyzikpro123</div><span class="admin-badge">zam ownera</span><div class="status" title="онлайн"></div></li>
+      <li><div class="avatar">D</div><div class="admin-name">dreikorr</div><span class="admin-badge">sovladelech</span><div class="status" title="офлайн"></div></li>
+      <li><div class="avatar">S</div><div class="admin-name">shvepz_</div><span class="admin-badge">admin</span><div class="status" title="онлайн"></div></li>
+    </ul>
+  </aside>
+</div>
+
+<script>
+  var STORAGE_KEY = 'mc_events_v1';
+
+  function loadEvents() {
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
+    catch (e) { return []; }
+  }
+
+  function saveEvents(events) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(events));
+  }
+
+  function render() {
+    var list = document.getElementById('eventList');
+    var events = loadEvents();
+    var admin = isAdmin();
+    if (events.length === 0) {
+      list.innerHTML = '<li class="empty">Пока нет ивентов — добавьте первый.</li>';
+      return;
+    }
+    list.innerHTML = events.map(function (e, i) {
+      var safeName = e.name.replace(/'/g, "\\'").replace(/"/g, '\\"');
+      var delBtn = admin ? '<button class="btn-del" onclick="deleteEvent(' + i + ')">Удалить</button>' : '';
+      return '<li class="event-item"><div class="event-info"><div><div class="event-name"></div><div class="event-time">' + e.day + ', ' + e.time + ' · добавил ' + e.author + '</div></div></div>' + delBtn + '</li>';
+    }).join('');
+    var names = list.querySelectorAll('.event-name');
+    events.forEach(function (e, i) { names[i].textContent = e.name; });
+  }
+
+  function addEvent() {
+    var name = document.getElementById('eventName').value.trim();
+    var day = document.getElementById('eventDay').value;
+    var time = document.getElementById('eventTime').value.trim();
+    var author = document.getElementById('eventAuthor').value;
+    if (!name) { alert('Введите название ивента'); return; }
+    if (!/^\d{1,2}:\d{2}$/.test(time)) { alert('Время в формате ЧЧ:ММ, например 18:00'); return; }
+    var events = loadEvents();
+    events.push({ name: name, day: day, time: time, author: author });
+    saveEvents(events);
+    document.getElementById('eventName').value = '';
+    document.getElementById('eventTime').value = '';
+    render();
+  }
+
+  function deleteEvent(i) {
+    if (!confirm('Удалить ивент «' + loadEvents()[i].name + '»?')) return;
+    var events = loadEvents();
+    events.splice(i, 1);
+    saveEvents(events);
+    render();
+  }
+
+  function isAdmin(){ return localStorage.getItem('mc_admin') === '1'; }
+
+  function init() {
+    // Вход для админов (без пароля)
+    var ADMINS = ['rillirt','arbyzikpro123','dreikorr','shvepz_'];
+
+    function tryLogin() {
+      var name = document.getElementById('loginName').value.trim().toLowerCase();
+      var msg = document.getElementById('loginMsg');
+      if(ADMINS.indexOf(name) === -1){ msg.textContent = 'Ника нет в списке админов'; return; }
+      localStorage.setItem('mc_admin','1');
+      document.getElementById('loginOverlay').classList.remove('open');
+      msg.textContent = '';
+      document.getElementById('formReal').style.display='block';
+      document.getElementById('formLock').style.display='none';
+      render();
+    }
+
+    // Привязка событий после загрузки DOM
+    document.getElementById('loginBtn').onclick = function(){ document.getElementById('loginOverlay').classList.add('open'); };
+    document.getElementById('loginBtn2').onclick = function(){ document.getElementById('loginOverlay').classList.add('open'); };
+    document.getElementById('loginSubmitBtn').onclick = tryLogin;
+    document.getElementById('addEventBtn').onclick = function() {
+      if(isAdmin()) addEvent(); else alert('Войдите как админ, чтобы добавлять ивенты');
+    };
+
+    // При загрузке: показать форму, если уже вошёл
+    if(isAdmin()){
+      document.getElementById('formReal').style.display='block';
+      document.getElementById('formLock').style.display='none';
+    } else {
+      var inputs = document.querySelectorAll('#eventName,#eventDay,#eventTime,#eventAuthor');
+      inputs.forEach(function(i){ i.disabled = true; i.placeholder = 'Войдите как админ'; });
+    }
+
+    render();
+  }
+
+  // Запуск после полной загрузки страницы
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+</script>
+</body>
+</html>on: fixed; bottom: 0; left: 0; right: 0; height: 200px; background: #000; color: #0f0; font-family: monospace; display: none; flex-direction: column; z-index: 9999; border-top: 2px solid #f5c542; }
   #consoleOutput { flex: 1; padding: 10px; overflow-y: auto; white-space: pre-wrap; }
   #consoleInput { width: 100%; padding: 10px; border: none; background: #111; color: #0f0; font-family: monospace; font-size: 14px; }
   #consoleInput:focus { outline: none; }
