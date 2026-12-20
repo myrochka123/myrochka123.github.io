@@ -44,4 +44,183 @@
 
   /* Окно входа */
   #loginOverlay { position: fixed; inset: 0; background: rgba(0,0,0,.85); display: none; align-items: center; justify-content: center; z-index: 1000; }
-  #loginOverlay.open { display: flex;
+  #loginOverlay.open { display: flex; }
+  .login-box { background: #0d0d0d; border: 2px solid #222; border-radius: 14px; padding: 28px 34px; width: 340px; color: #fff; }
+  .login-box h2 { color: #fff; font-size: 22px; margin-bottom: 6px; }
+  .login-box p { color: #999; font-size: 13px; margin-bottom: 18px; }
+  .login-box input { width: 100%; padding: 11px 12px; border-radius: 8px; border: 1px solid #333; background: #111; color: #fff; font-size: 15px; margin-bottom: 12px; }
+  .login-box .btn { width: 100%; }
+  .login-note { color: #777; font-size: 12px; margin-top: 12px; }
+
+  /* Консоль управления */
+  #adminConsole { position: fixed; bottom: 0; left: 0; right: 0; height: 200px; background: #000; color: #0f0; font-family: monospace; display: none; flex-direction: column; z-index: 9999; border-top: 2px solid #f5c542; }
+  #consoleOutput { flex: 1; padding: 10px; overflow-y: auto; white-space: pre-wrap; }
+  #consoleInput { width: 100%; padding: 10px; border: none; background: #111; color: #0f0; font-family: monospace; font-size: 14px; }
+  #consoleInput:focus { outline: none; }
+</style>
+</head>
+<body>
+<script>
+  const SITE_PASSWORD = 'radexadmin2026';
+
+  function showLogin() {
+    document.body.innerHTML = `
+      <div style="font-family: Arial, sans-serif; text-align: center; padding: 80px; background: #000; color: #fff; min-height: 100vh;">
+        <h2>🔒 Вход в панель RadexSMP</h2>
+        <p>Введите пароль сайта для доступа к админ-панели.</p>
+        <input type="password" id="sitePass" placeholder="Пароль сайта" style="padding: 12px; width: 280px; margin-bottom: 15px; border-radius: 8px; border: none; font-size: 16px;">
+        <br>
+        <button id="loginBtn" class="btn" style="padding: 12px 24px; font-size: 16px;">Войти</button>
+        <p id="msg" style="color: #f44; margin-top: 15px;"></p>
+      </div>
+    `;
+    document.getElementById('loginBtn').onclick = tryLogin;
+    document.getElementById('sitePass').focus();
+  }
+
+  function tryLogin() {
+    const pass = document.getElementById('sitePass').value;
+    if (pass !== SITE_PASSWORD) {
+      document.getElementById('msg').textContent = 'Неверный пароль';
+      return;
+    }
+    localStorage.setItem('radex_site_pass', SITE_PASSWORD);
+    initAdminPanel(); // загружаем настоящую админку
+  }
+
+  function isAdminLoggedIn() {
+    return localStorage.getItem('radex_site_pass') === SITE_PASSWORD;
+  }
+
+  function initAdminPanel() {
+    // Весь твой оригинальный код админки идёт сюда
+    var STORAGE_KEY = 'mc_events_v1';
+
+    function loadEvents() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
+      catch(e) { return []; }
+    }
+    function saveEvents(events) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(events));
+    }
+
+    function render() {
+      var list = document.getElementById('eventList');
+      var events = loadEvents();
+      if (events.length === 0) {
+        list.innerHTML = '<li class="empty">Пока нет ивентов — добавьте первый.</li>';
+        return;
+      }
+      list.innerHTML = events.map(function (e, i) {
+        var safeName = e.name.replace(/'/g, "\\'").replace(/"/g, '\\"');
+        var delBtn = '<button class="btn-del" onclick="deleteEvent(' + i + ')">Удалить</button>';
+        return '<li class="event-item"><div class="event-info"><div><div class="event-name"></div><div class="event-time">' + e.day + ', ' + e.time + ' · добавил ' + e.author + '</div></div></div>' + delBtn + '</li>';
+      }).join('');
+      var names = list.querySelectorAll('.event-name');
+      events.forEach(function (e, i) { names[i].textContent = e.name; });
+    }
+
+    function addEvent() {
+      var name = document.getElementById('eventName').value.trim();
+      var day = document.getElementById('eventDay').value;
+      var time = document.getElementById('eventTime').value.trim();
+      var author = document.getElementById('eventAuthor').value;
+      if (!name) { alert('Введите название ивента'); return; }
+      if (!/^\d{1,2}:\d{2}$/.test(time)) { alert('Время в формате ЧЧ:ММ'); return; }
+      var events = loadEvents();
+      events.push({ name: name, day: day, time: time, author: author });
+      saveEvents(events);
+      document.getElementById('eventName').value = '';
+      document.getElementById('eventTime').value = '';
+      render();
+    }
+
+    function deleteEvent(i) {
+      if (!confirm('Удалить ивент «' + loadEvents()[i].name + '»?')) return;
+      var events = loadEvents();
+      events.splice(i, 1);
+      saveEvents(events);
+      render();
+    }
+
+    function initUI() {
+      document.getElementById('addEventBtn').onclick = function() { addEvent(); };
+      document.getElementById('loginBtn').onclick = function(){ document.getElementById('loginOverlay').classList.add('open'); };
+      document.getElementById('loginBtn2').onclick = function(){ document.getElementById('loginOverlay').classList.add('open'); };
+      document.getElementById('loginSubmitBtn').onclick = function() {
+        var name = document.getElementById('loginName').value.trim().toLowerCase();
+        var msg = document.getElementById('loginMsg');
+        var ADMINS = ['rillirt','arbyzikpro123','dreikorr','shvepz_'];
+        if(!ADMINS.includes(name)){ msg.textContent = 'Ника нет в списке'; return; }
+        localStorage.setItem('mc_admin','1');
+        document.getElementById('loginOverlay').classList.remove('open');
+        msg.textContent = '';
+        document.getElementById('formReal').style.display='block';
+        document.getElementById('formLock').style.display='none';
+        render();
+      };
+      if(localStorage.getItem('mc_admin')==='1'){
+        document.getElementById('formReal').style.display='block';
+        document.getElementById('formLock').style.display='none';
+      } else {
+        var inputs = document.querySelectorAll('#eventName,#eventDay,#eventTime,#eventAuthor');
+        inputs.forEach(function(i){ i.disabled = true; i.placeholder = 'Войдите как админ'; });
+      }
+      render();
+    }
+
+    // Консоль управления
+    var consoleEl = document.getElementById('adminConsole');
+    var outputEl = document.getElementById('consoleOutput');
+    var inputEl = document.getElementById('consoleInput');
+
+    function log(text) {
+      outputEl.textContent += '> ' + text + '\n';
+      outputEl.scrollTop = outputEl.scrollHeight;
+    }
+
+    function execCommand(cmd) {
+      cmd = cmd.trim();
+      if (!cmd) return;
+      log('> ' + cmd);
+      switch(cmd.toLowerCase()) {
+        case 'help':
+          log('Команды:');
+          log('  help — эта справка');
+          log('  clear — очистить консоль');
+          log('  events — список ивентов');
+          break;
+        case 'clear': outputEl.textContent = ''; break;
+        case 'events':
+          var ev = loadEvents();
+          if (ev.length === 0) log('Ивентов нет');
+          else ev.forEach(function(e,i){ log(i + ': ' + e.name + ' | ' + e.day + ' ' + e.time + ' | ' + e.author); });
+          break;
+        default: log('Неизвестная команда. Введите help.');
+      }
+    }
+
+    document.addEventListener('keydown', function(e) {
+      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        if (consoleEl.style.display === 'flex') {
+          consoleEl.style.display = 'none';
+        } else {
+          consoleEl.style.display = 'flex';
+          inputEl.focus();
+        }
+      }
+    });
+    inputEl.onkeydown = function(e) { if (e.key === 'Enter') { execCommand(inputEl.value); inputEl.value = ''; } };
+
+    initUI();
+  }
+
+  if (!isAdminLoggedIn()) {
+    showLogin();
+  } else {
+    initAdminPanel();
+  }
+</script>
+</body>
+</html>
